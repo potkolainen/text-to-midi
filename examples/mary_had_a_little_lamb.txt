@@ -1,0 +1,34 @@
+@tempo 96
+@time 4/4
+@key C
+
+[Melody]
+@channel 0
+@program 0          ; Acoustic Grand Piano
+@volume 105
+E4 q  D4 q  C4 q  D4 q
+E4 q  E4 q  E4 h
+D4 q  D4 q  D4 h
+E4 q  G4 q  G4 h
+E4 q  D4 q  C4 q  D4 q
+E4 q  E4 q  E4 q  E4 q
+D4 q  D4 q  E4 q  D4 q
+C4 w
+
+[Accompaniment]
+@channel 1
+@program 0
+@volume 70
+(C3 E3 G3) h   (C3 F3 A3) h
+(C3 E3 G3) h   (C3 E3 G3) h
+(C3 F3 A3) h   (C3 E3 G3) h
+(B2 D3 G3) h   (C3 E3 G3) h
+
+[Bass]
+@channel 2
+@program 32         ; Acoustic Bass
+@volume 95
+C2 w
+F2 w
+C2 w
+G2 h  C2 h
