@@ -1,0 +1,3 @@
+[console_scripts]
+text-to-midi = text_to_midi.__main__:main
+text-to-midi-cli = text_to_midi.cli:main

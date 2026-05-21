@@ -1,63 +1,118 @@
-# TEXT to MIDI converter 1.0 build
-   # Main features
-`this python script writes .MID file from inputted text in SMF0 format. can be used with external Ai such as Chat-GPT`
+# Text to MIDI 2.0
 
-# Text input windows
+A modern, token-efficient text ⇄ MIDI converter designed to work well with LLMs
+(ChatGPT, Claude, local models, …). Successor to
+[`potkolainen/text-to-midi`](https://github.com/potkolainen/text-to-midi).
 
-it has 4 text windows to input text and function detailed next to them. very easy to use.
-listed from up to down all windows.
-| Rank |  Function     |
-|-----:|---------------|
-|     1| Track name    |
-|     2| Time siganture|
-|     3| BPM           |
-|     4| Text to .MID  |
-|     5| Example text  |
-|     6| Log           |
+## Why a rewrite?
 
-EMPTY one without description is where you insert text to turn into .MID file such as shown in window under it.
+The original `MIDIconverter.py` had three real problems:
 
-![MIDIconvUI](https://github.com/potkolainen/text-to-midi/assets/135180930/82ee6cf9-b70d-4349-83c2-469cd11a648f)
+1. **MIDI length felt "limited"** — not by the script, but by the format.
+   It used the raw `mido` event format (`note_on` + `note_off` pair per note),
+   which burns LLM output tokens *fast*. ChatGPT runs out of response budget
+   long before the song is over.
+2. **SMF Type 0 only** — one track, no channels, no instruments. A full
+   composition could not be expressed.
+3. **The UI was rough** — black/grey Tk widgets, no theming.
 
+This rewrite addresses each point:
 
-# Errors
-Log lists events for you, such as .MID save status or errors. 
-Most common error is when all text fields are not filled. 
-It will be shown as:
+| Problem | Fix |
+| --- | --- |
+| LLM token waste | Compact note-list format (`C4 q`, chords, rests, dotted, ties) — ~5× denser than the old event format |
+| Single track | Native **SMF Type 1** with per-track channel, GM program, volume, pan |
+| Bad UI | Clean dark minimalist GUI (`customtkinter`) |
+| Hard to share | **Google Colab notebook** included — no install needed |
+| One-way only | **MIDI → text** reverse converter, for round-tripping into the LLM |
 
-    Error occurred while saving MIDI: invalid literal for int() with base 10: ''
-This means track name, time signature or BPM was not inserted
+## Install
 
-# Reddit
+```bash
+pip install -e .                # installs the `text_to_midi` package + deps
+python -m text_to_midi          # launch GUI
+```
 
-https://www.reddit.com/r/musicproduction/comments/13xlfwd/text_to_midi_file/?utm_source=share&utm_medium=android_app&utm_name=androidcss&utm_term=1&utm_content=share_button
-If you run in issues. You can comment them there, or here on github. Also you can give feedback and suggestions on reddit.
+> Plain `pip install -r requirements.txt` only pulls dependencies — the
+> package itself still needs `pip install -e .` (or `pip install .`) so
+> `python -m text_to_midi` can find it.
 
-# Needed Packages for the python script
-python script uses packages that are needed for running the script
-| Rank | Packages  |
-|-----:|-----------|
-|     1| Python3.11|
-|     2| mido      |
-|     3| pyperclip |
+Or open [`notebooks/text_to_midi.ipynb`](notebooks/text_to_midi.ipynb) on
+Google Colab — no local Python needed.
 
-Rest are included in standard python library.
-For me it helped when i installed Python from microsoft store. My cmd terminal didnt find the one i installed first from python.org
+## The text format (v2)
 
-once python 3.11 is installed open your windows command terminal
-type command:
+Designed to be obvious to read and cheap in tokens.
 
-    pip install mido
-    
-And
+```
+@tempo 120
+@time 4/4
+@key C
+@ppq 480
 
-    pip install pyperclip
-    
-These commands will install nedded packages from python directory. 
+[Piano]
+@channel 0
+@program 0          ; GM: Acoustic Grand Piano
+@volume 100
+@pan 64
+C4 q   D4 q   E4 q   F4 q
+G4 h           (C4 E4 G4) h
+r q    B3 e   C4 e   D4 h
 
+[Strings]
+@channel 1
+@program 48         ; GM: String Ensemble 1
+C3 w
+G3 w
+```
 
-# .exe
-includes also .exe file in [standalone BRANCH.](https://github.com/potkolainen/text-to-midi/tree/onefile-pyinstall-(.exe-standalone)) or [1.0 Release](https://github.com/potkolainen/text-to-midi/releases/tag/v1.0exe)
-MAIN branch has only Open source python code.
-This .exe does not need Python or packages installed. (download .exe from STANDALONE Branch) 
+### Tokens
 
+| Token | Meaning |
+| --- | --- |
+| `@tempo N` | Tempo in BPM (global or per-track) |
+| `@time N/D` | Time signature |
+| `@key NAME` | Key signature, e.g. `C`, `Gm`, `F#`, `Bbm` |
+| `@ppq N` | Ticks per quarter note (default 480) |
+| `[Name]` | Start a new track |
+| `@channel 0..15` | MIDI channel for this track (9 = drums) |
+| `@program 0..127` | GM program (instrument) |
+| `@volume 0..127` | CC7 |
+| `@pan 0..127` | CC10 (64 = centre) |
+| `C4 q` | Note + duration |
+| `(C4 E4 G4) q` | Chord |
+| `r q` | Rest |
+| `C4 q v90` | Note with velocity 90 (default 80) |
+| `C4 q.` | Dotted (×1.5) |
+| `C4 q3` | Triplet (×2/3) |
+| `C4 q~ C4 q` | Tie (notes joined) |
+| `; comment` or `# comment` | Ignored |
+
+### Durations
+
+`w` whole · `h` half · `q` quarter · `e` eighth · `s` sixteenth · `t` 32nd.
+
+### Pitch
+
+Scientific pitch notation: `C4` is middle C. Sharps `C#4`, flats `Db4`.
+
+### Backward compatibility
+
+The original `note_on` / `note_off` / `control_change` event format from
+v1 is still parsed (auto-detected), so old prompts keep working.
+
+## CLI
+
+```bash
+python -m text_to_midi.cli  text  song.txt  song.mid
+python -m text_to_midi.cli  midi  song.mid  song.txt
+```
+
+## ChatGPT prompt
+
+A ready-to-paste prompt that teaches the model the format and the SMF Type 1
+rules lives in [`PROMPT.md`](PROMPT.md).
+
+## License
+
+MIT.
